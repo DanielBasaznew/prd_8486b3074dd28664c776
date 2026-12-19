@@ -15,6 +15,8 @@ import {
   verifyOwnership,
 } from "./safety.js";
 import { evaluateCutoff, normalizeDeliveryDay, previousIsoWeek, toDublinParts } from "./time.js";
+import { handleApprovalDecidedWorkflow, requestRequiredApprovals } from "./approvals.js";
+import { handleMissingItemRefund, handleSpoiledItemCredit } from "./finance-workflows.js";
 
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -46,73 +48,21 @@ async function readSafeCutoffs(session) {
   }
 }
 
-function extractApprovalId(result) {
-  if (!result || typeof result !== "object") return null;
-  return result.approval_id ?? result.id ?? result.approval?.approval_id ?? result.approval?.id ?? null;
-}
-
 async function requestOfficeApproval({ session, store, ticket, order, subscription, operation, parameters, effectiveWeek, deliveryDay, virtualNow, secrets, mergedNote = "" }) {
-  const res = await session.call(
-    "teamchat_request_approval",
-    {
-      channel: "office-orders",
-      subject: ticket.ticket_id,
-      amount: 0,
-      reason: `Office order change (${operation}) for ${order?.customer ?? subscription?.customer} on order ${order?.order_id ?? "unknown"}${deliveryDay ? ` (${deliveryDay}` : ""}${effectiveWeek ? ` week ${effectiveWeek}` : ""}${deliveryDay ? ")" : ""}.`,
-    },
-    ["approval", "office-orders", ticket.ticket_id, operation, effectiveWeek ?? "none"],
-  );
-  const approvalId = extractApprovalId(res) ?? `pending-${ticket.ticket_id}-${operation}`;
-  const actionId = `act:${ticket.ticket_id}:${operation}`;
-
-  store.savePendingAction({
-    action_id: actionId,
-    ticket_id: ticket.ticket_id,
-    order_id: order?.order_id ?? null,
-    subscription_id: subscription?.subscription_id ?? null,
-    customer: order?.customer ?? subscription?.customer ?? ticket.customer,
+  return requestRequiredApprovals({
+    session,
+    store,
+    ticket,
+    order,
+    subscription,
     operation,
     parameters: { ...parameters, effective_week: effectiveWeek, delivery_day: deliveryDay },
     amount: 0,
-    required_approvals: ["office-orders"],
-    approval_statuses: { [approvalId]: "pending" },
-    state: "waiting",
-    created_at: virtualNow,
-    updated_at: virtualNow,
-  });
-
-  await replyAndSetStatus(session, store, {
-    ticketId: ticket.ticket_id,
-    text: `Thank you for getting in touch. Because this is an office order, we have sent your ${operation.replace("_", " ")} request for approval from our office orders team and will confirm as soon as it is reviewed.`,
-    status: TICKET_STATUS.PENDING,
-    step: `approval_${operation}`,
-    currentStatus: ticket.status || null,
-    isMerged: false,
+    channels: ["office-orders"],
+    virtualNow,
     secrets,
-    updatedAt: virtualNow,
+    mergedNote,
   });
-
-  store.saveTicket({
-    ticket_id: ticket.ticket_id,
-    action_status: "awaiting_approval",
-    data: { intent: operation, approval_id: approvalId, effective_week: effectiveWeek },
-    updated_at: virtualNow,
-  });
-
-  const rules = ["FR-1", "FR-10", "FR-14", "BR-9", "BR-12", "BR-16", "BR-17", "SEC-4"];
-  return {
-    httpStatus: 200,
-    rules,
-    approvalIds: [approvalId],
-    response: {
-      status: "deferred",
-      summary: formatSummary(
-        `Office approval requested in office-orders (${approvalId}) for ${operation} on ticket ${ticket.ticket_id}${mergedNote}.`,
-        rules,
-        secrets,
-      ),
-    },
-  };
 }
 
 async function escalateToStaff({ session, store, ticket, orderId, channel, reason, replyText, actionStatus, rules, virtualNow, secrets, step }) {
@@ -256,18 +206,55 @@ export function createWorkflowHandlers() {
 
     const mergeRules = mergeResult.merged ? ["FR-2", "BR-11", "WF-1"] : [];
 
-    // High-risk, conflicting, or unclear requests receive no automated mutation (FR-15, SEC-1).
-    if (parsed.intent === "high_risk" || parsed.intent === "conflicting" || parsed.intent === "unclear" || parsed.intent === "missing_item" || parsed.intent === "spoiled_item") {
+    // WF-4: Missing-item and card refund requests (FR-8, FR-10, BR-4, BR-7, BR-9, BR-10, BR-14, BR-15, BR-19).
+    if (parsed.intent === "missing_item" || parsed.intent === "refund_request") {
+      return handleMissingItemRefund({
+        session,
+        store,
+        activeTicket,
+        order,
+        subscription,
+        payment: context.payment,
+        virtualNow,
+        secrets,
+        mergeRules,
+        mergedNote,
+        escalateToStaff,
+      });
+    }
+
+    // WF-5: Spoiled-item photo-gated store credit (FR-9, FR-10, BR-5, BR-6, BR-8, BR-9, BR-10, BR-14, BR-19).
+    if (parsed.intent === "spoiled_item" || parsed.intent === "credit_request") {
+      return handleSpoiledItemCredit({
+        session,
+        store,
+        incomingTicket,
+        activeTicket,
+        order,
+        subscription,
+        payment: context.payment,
+        virtualNow,
+        secrets,
+        mergeRules,
+        mergedNote,
+        escalateToStaff,
+      });
+    }
+
+    // High-risk, out-of-stock, conflicting, or unclear requests receive no automated mutation (FR-15, SEC-1).
+    if (parsed.intent === "high_risk" || parsed.intent === "out_of_stock" || parsed.intent === "conflicting" || parsed.intent === "unclear") {
       const dublin = toDublinParts(virtualNow);
+      const isChargeback = parsed.intent === "high_risk" && parsed.riskCategory === "chargeback";
+      const channel = isChargeback ? "accounts" : "customer-care";
       const reasonMap = {
-        high_risk: `Escalated high-risk ticket ${activeTicket.ticket_id} for manual staff review${mergedNote}.`,
+        high_risk: `Escalated high-risk ticket ${activeTicket.ticket_id} (${parsed.riskCategory ?? "safety"}) for manual staff review${mergedNote}.`,
+        out_of_stock: `Escalated out-of-stock request on ticket ${activeTicket.ticket_id} for manual staff review${mergedNote}.`,
         conflicting: `Ticket ${activeTicket.ticket_id} requested conflicting actions (${parsed.matched.join(", ")}); no automated change made${mergedNote}.`,
-        missing_item: `Logged missing-item complaint on ticket ${activeTicket.ticket_id} for review${mergedNote}.`,
-        spoiled_item: `Logged spoiled-item complaint on ticket ${activeTicket.ticket_id} for review${mergedNote}.`,
         unclear: `Logged ticket ${activeTicket.ticket_id} at ${dublin.localDate} ${dublin.localTime} ${dublin.tz} for team review; request was unclear or needs staff assistance${mergedNote}.`,
       };
       const replyMap = {
         conflicting: "Thanks for getting in touch. Because your message asks for more than one change at once, we haven't made any changes yet. Our team will review it with you shortly.",
+        out_of_stock: "Thanks for getting in touch. We've passed your out-of-stock query to our team so they can help you personally as soon as possible.",
         unclear: "Thanks for getting in touch with Larkspur Pantry. We have logged your request and a member of our team will review it shortly.",
       };
       const rules = ["FR-1", "FR-14", "FR-15", "BR-12", "BR-16", "SEC-1", "SEC-2", ...mergeRules];
@@ -276,7 +263,7 @@ export function createWorkflowHandlers() {
         store,
         ticket: activeTicket,
         orderId: order?.order_id ?? null,
-        channel: "customer-care",
+        channel,
         reason: reasonMap[parsed.intent],
         replyText: replyMap[parsed.intent] ?? "Thanks for getting in touch. We've passed your message to our team so they can help you personally as soon as possible.",
         actionStatus: "escalated",
@@ -605,6 +592,7 @@ export function createWorkflowHandlers() {
 
   return {
     ticketCreated,
+    approvalDecided: handleApprovalDecidedWorkflow,
     packingReport,
   };
 }

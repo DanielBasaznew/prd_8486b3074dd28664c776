@@ -77,6 +77,16 @@ export function normalizeTicket(raw) {
     r.message,
     r.body,
   );
+  const attachments = Array.isArray(r.attachments) ? r.attachments : [];
+  const hasPhotoField =
+    r.has_photo === true ||
+    r.photo_attached === true ||
+    (typeof r.photo === "string" && r.photo.trim() !== "" && !["false", "no", "none", "null"].includes(r.photo.trim().toLowerCase())) ||
+    (typeof r.photo_url === "string" && r.photo_url.trim() !== "") ||
+    (typeof r.photoUrl === "string" && r.photoUrl.trim() !== "") ||
+    (typeof r.image === "string" && r.image.trim() !== "") ||
+    (typeof r.image_url === "string" && r.image_url.trim() !== "") ||
+    (typeof r.imageUrl === "string" && r.imageUrl.trim() !== "");
   return {
     ticket_id: firstNonEmptyString(r.ticket_id, r.id),
     customer: firstNonEmptyString(r.customer, r.customer_id),
@@ -87,8 +97,8 @@ export function normalizeTicket(raw) {
     text: sanitizeUntrustedText(text),
     reply_count: toMinorUnits(r.reply_count ?? r.replies_count ?? (Array.isArray(r.replies) ? r.replies.length : 0)) ?? 0,
     merged_into: firstNonEmptyString(r.merged_into, r.mergedInto) || null,
-    attachments: Array.isArray(r.attachments) ? r.attachments : [],
-    has_photo: Boolean(r.has_photo || r.photo || r.photo_url || r.photoUrl),
+    attachments,
+    has_photo: Boolean(hasPhotoField),
     raw: r,
   };
 }
@@ -176,6 +186,19 @@ export function normalizePolicyPage(raw) {
     title: firstNonEmptyString(r.title),
     updated_at: firstNonEmptyString(r.updated_at, r.updatedAt, r.last_updated),
     text: sanitizeUntrustedText(firstNonEmptyString(raw?.text, raw?.content, r.text, r.content, r.body)),
+    raw: r,
+  };
+}
+
+export function normalizeApproval(raw) {
+  const r = unwrapRecord(raw, "approval");
+  return {
+    approval_id: firstNonEmptyString(r.approval_id, r.id),
+    channel: firstNonEmptyString(r.channel).replace(/^#+/, ""),
+    subject: firstNonEmptyString(r.subject),
+    amount: toMinorUnits(r.amount),
+    status: firstNonEmptyString(r.status, r.decision).toLowerCase(),
+    by: firstNonEmptyString(r.by, r.decided_by, r.approver),
     raw: r,
   };
 }

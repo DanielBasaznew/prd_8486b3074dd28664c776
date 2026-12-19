@@ -1,6 +1,6 @@
 # #3 Implement refunds, photo-gated store credits, approval gates, approval continuations, and high-risk escalations
 
-- State: open
+- State: closed (by the commit with the trailer "Issue: #3" that changes this line)
 - Order: larkspur-order-1
 - Run: 01a28eec-b188-7457-955c-602b54a6302d
 - Remote: https://github.com/DanielBasaznew/prd_8486b3074dd28664c776/issues/3
