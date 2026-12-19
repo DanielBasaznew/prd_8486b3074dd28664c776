@@ -1,0 +1,11 @@
+# #1 Set up server, delivery contract, world client, durable state, and test harness
+
+- State: open
+- Order: larkspur-order-1
+- Run: 01a28eec-b188-7457-955c-602b54a6302d
+- Remote: https://github.com/DanielBasaznew/prd_8486b3074dd28664c776/issues/1
+- Requirements: SC-1, FR-1, FR-12, FR-14, FR-16, FR-17, NFR-1, NFR-2, NFR-3, NFR-4, NFR-5, NFR-6, C-1, C-2, C-4, SEC-1, SEC-2, SEC-5, BR-12, BR-16, WF-7
+- Acceptance criteria: AC-1, AC-18, AC-20, AC-22, AC-23, AC-24, AC-25, AC-26, AC-27, AC-34, AC-36
+- Opened: 2026-12-19T15:38:00.526Z
+
+Build the Larkspur Pantry Box Desk backend service exposing POST /deliver (vdh.product/1) on 127.0.0.1 with no frontend and no self-managed webhook authentication/signature checks. Validate delivery kinds strictly against ticket.created, approval.decided, refund.settled, and schedule.packing_report, rejecting unknown kinds or malformed payloads with zero side effects or outbound tool calls. Integrate strictly with the 23 documented operational tools using exact required parameters and minor-unit amounts, deriving deterministic idempotency_key values on every state-changing call. Implement short retries with the same idempotency_key and outage handling that persists no completion claim, sends no 'done' reply or team chat message, and returns HTTP 503 when client service failures leave an outcome unknown. Persist durable state across restarts for processed_requests, event_dedup, tickets, pending_actions, refund_ledger, packing_counts, and audit_log (structured logs excluding credentials/tokens). Use virtual_now converted to Europe/Dublin as the sole clock (never host wall-clock time). Provide shared helpers for reading ticket/order/subscription/payment/cutoff/policy context (FR-1, FR-16), formatting short warm replies signed 'The Larkspur Pantry team' and mapping statuses (solved, pending, open, closed), treating all external text as untrusted data and protecting runtime secrets. Implement idempotent refund.settled tracking (WF-7). Add a test harness covering delivery validation, exact request_id replay, cross-request_id deduplication, HTTP 503 outage retries, Europe/Dublin virtual_now handling, restart persistence, secret protection, reply/status conventions, and refund.settled.
