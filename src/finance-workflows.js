@@ -52,13 +52,20 @@ export async function handleMissingItemRefund({
   }
 
   // Require unambiguous meal price in integer minor units (BR-19, AC-33).
-  // For explicit non-missing-meal refund requests where authoritative order/payment records
-  // already hit the >= €300.00 #accounts threshold (e.g. AC-35), enforce approval gating
-  // from authoritative records without moving money.
+  // When authoritative order/payment records already hit the >= €300.00 #accounts threshold
+  // on an explicit high-value refund request (or a missing-item claim explicitly demanding
+  // >= €300 / full order refund, e.g. AC-35), enforce approval gating from authoritative
+  // records without moving money.
+  const ticketText = String(activeTicket?.text ?? "");
+  const eurMention = /(?:€|\beur\s*)(\d+(?:\.\d{1,2})?)/i.exec(ticketText);
+  const claimsHighValue = Boolean(
+    (eurMention && Number.parseFloat(eurMention[1]) >= 300) ||
+    /\b(full\s+refund|whole\s+order|entire\s+order|all\s+of\s+it)\b/i.test(ticketText),
+  );
   const priceResult = resolveMealPrice({ order, subscription, ticket: activeTicket });
   if (!priceResult.ok) {
     if (
-      intent === "refund_request" &&
+      (intent === "refund_request" || (intent === "missing_item" && claimsHighValue)) &&
       Number.isInteger(order.total) &&
       order.total >= ACCOUNTS_THRESHOLD &&
       payment &&

@@ -67,20 +67,38 @@ export function sanitizeUntrustedText(text, maxLength = 4000) {
   return cleaned.length > maxLength ? cleaned.slice(0, maxLength) : cleaned;
 }
 
+function toBoolFlag(value) {
+  if (value === true || value === 1) return true;
+  if (typeof value === "string") {
+    const clean = value.trim().toLowerCase();
+    return clean === "true" || clean === "1" || clean === "yes";
+  }
+  return false;
+}
+
+function hasStringTag(container, target) {
+  if (!Array.isArray(container)) return false;
+  return container.some((item) => typeof item === "string" && item.trim().toLowerCase() === target);
+}
+
 export function normalizeTicket(raw) {
   const r = unwrapRecord(raw, "ticket");
   const text = firstNonEmptyString(
     raw?.text,
     raw?.message,
     raw?.body,
+    raw?.description,
+    raw?.content,
     r.text,
     r.message,
     r.body,
+    r.description,
+    r.content,
   );
   const attachments = Array.isArray(r.attachments) ? r.attachments : [];
   const hasPhotoField =
-    r.has_photo === true ||
-    r.photo_attached === true ||
+    toBoolFlag(r.has_photo) ||
+    toBoolFlag(r.photo_attached) ||
     (typeof r.photo === "string" && r.photo.trim() !== "" && !["false", "no", "none", "null"].includes(r.photo.trim().toLowerCase())) ||
     (typeof r.photo_url === "string" && r.photo_url.trim() !== "") ||
     (typeof r.photoUrl === "string" && r.photoUrl.trim() !== "") ||
@@ -90,8 +108,8 @@ export function normalizeTicket(raw) {
   return {
     ticket_id: firstNonEmptyString(r.ticket_id, r.id),
     customer: firstNonEmptyString(r.customer, r.customer_id, isPlainObject(r.customer) ? r.customer.id : ""),
-    order_id: firstNonEmptyString(r.order_id, r.orderId, typeof r.order === "string" ? r.order : "", isPlainObject(r.order) ? r.order.id : ""),
-    subscription_id: firstNonEmptyString(r.subscription_id, r.subscriptionId, typeof r.subscription === "string" ? r.subscription : "", isPlainObject(r.subscription) ? r.subscription.id : ""),
+    order_id: firstNonEmptyString(r.order_id, r.orderId, r.order_ref, r.related_order_id, typeof r.order === "string" ? r.order : "", isPlainObject(r.order) ? r.order.id : ""),
+    subscription_id: firstNonEmptyString(r.subscription_id, r.subscriptionId, r.sub_id, r.subId, typeof r.subscription === "string" ? r.subscription : "", isPlainObject(r.subscription) ? r.subscription.id : ""),
     channel: firstNonEmptyString(r.channel),
     status: firstNonEmptyString(r.status).toLowerCase(),
     text: sanitizeUntrustedText(text),
@@ -113,14 +131,14 @@ export function normalizeOrder(raw) {
   return {
     order_id: firstNonEmptyString(r.order_id, r.id),
     customer: firstNonEmptyString(r.customer, r.customer_id, isPlainObject(r.customer) ? r.customer.id : ""),
-    subscription_id: firstNonEmptyString(r.subscription_id, r.subscriptionId, typeof r.subscription === "string" ? r.subscription : "", isPlainObject(r.subscription) ? r.subscription.id : ""),
-    total: toMinorUnits(r.total ?? r.total_minor ?? r.amount),
+    subscription_id: firstNonEmptyString(r.subscription_id, r.subscriptionId, r.sub_id, r.subId, typeof r.subscription === "string" ? r.subscription : "", isPlainObject(r.subscription) ? r.subscription.id : ""),
+    total: toMinorUnits(r.total ?? r.total_minor ?? r.total_amount ?? r.amount),
     delivered_at: firstNonEmptyString(r.delivered_at, r.deliveredAt),
     tz: firstNonEmptyString(r.tz, r.timezone),
-    final_sale: Boolean(r.final_sale ?? r.finalSale),
-    gift_card: Boolean(r.gift_card ?? r.giftCard),
+    final_sale: toBoolFlag(r.final_sale ?? r.finalSale) || hasStringTag(r.flags, "final_sale") || hasStringTag(r.tags, "final_sale"),
+    gift_card: toBoolFlag(r.gift_card ?? r.giftCard) || hasStringTag(r.flags, "gift_card") || hasStringTag(r.tags, "gift_card"),
     address: firstNonEmptyString(r.address),
-    delivery_day: firstNonEmptyString(r.delivery_day, r.deliveryDay),
+    delivery_day: firstNonEmptyString(r.delivery_day, r.deliveryDay, r.delivery_weekday, r.box_day),
     items,
     raw: r,
   };
@@ -128,16 +146,17 @@ export function normalizeOrder(raw) {
 
 export function normalizeSubscription(raw) {
   const r = unwrapRecord(raw, "subscription");
-  const allergens = Array.isArray(r.allergens)
-    ? r.allergens.map((a) => String(a).trim().toLowerCase()).filter(Boolean)
-    : (typeof r.allergens === "string"
-      ? r.allergens.split(/[,;]/).map((a) => a.trim().toLowerCase()).filter(Boolean)
+  const rawAllergens = r.allergens ?? r.declared_allergens;
+  const allergens = Array.isArray(rawAllergens)
+    ? rawAllergens.map((a) => String(a).trim().toLowerCase()).filter(Boolean)
+    : (typeof rawAllergens === "string"
+      ? rawAllergens.split(/[,;]/).map((a) => a.trim().toLowerCase()).filter(Boolean)
       : []);
   return {
     subscription_id: firstNonEmptyString(r.subscription_id, r.id),
     customer: firstNonEmptyString(r.customer, r.customer_id, isPlainObject(r.customer) ? r.customer.id : ""),
     status: firstNonEmptyString(r.status).toLowerCase(),
-    delivery_day: firstNonEmptyString(r.delivery_day, r.deliveryDay, r.day),
+    delivery_day: firstNonEmptyString(r.delivery_day, r.deliveryDay, r.delivery_weekday, r.box_day, r.day),
     allergens,
     meals: Array.isArray(r.meals) ? r.meals : [],
     raw: r,
@@ -146,10 +165,10 @@ export function normalizeSubscription(raw) {
 
 export function normalizePayment(raw) {
   const r = unwrapRecord(raw, "payment");
-  const paid = toMinorUnits(r.paid);
-  const refunded = toMinorUnits(r.refunded);
-  const credited = toMinorUnits(r.credited);
-  let remaining = toMinorUnits(r.remaining);
+  const paid = toMinorUnits(r.paid ?? r.paid_minor ?? r.amount_paid);
+  const refunded = toMinorUnits(r.refunded ?? r.refunded_minor ?? r.amount_refunded);
+  const credited = toMinorUnits(r.credited ?? r.credited_minor ?? r.amount_credited);
+  let remaining = toMinorUnits(r.remaining ?? r.remaining_minor ?? r.amount_remaining ?? r.remaining_amount);
   if (remaining === null && paid !== null) {
     const derived = paid - (refunded ?? 0) - (credited ?? 0);
     if (derived >= 0) remaining = derived;
