@@ -41,7 +41,7 @@ export async function startTestApp({
   retryDelayMs = 5,
   extraEnv = {},
   extraSecrets = [],
-  workflowHandlers = {},
+  workflowHandlers = undefined,
 }) {
   const logs = [];
   const env = {

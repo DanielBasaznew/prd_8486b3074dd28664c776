@@ -135,6 +135,7 @@ export function createDeliveryHandler({
     const isMerged = Boolean(context.ticket.merged_into);
     const dublin = toDublinParts(delivery.virtual_now);
 
+    const existingTicket = store.getTicket(ticketId);
     store.saveTicket({
       ticket_id: ticketId,
       order_id: resolvedOrderId,
@@ -142,8 +143,8 @@ export function createDeliveryHandler({
       customer: context.ticket.customer || context.order?.customer || null,
       merged_into: context.ticket.merged_into,
       status: context.ticket.status || null,
-      action_status: isMerged ? "merged" : "intake_recorded",
-      data: { local_date: dublin.localDate, local_time: dublin.localTime, tz: dublin.tz },
+      action_status: isMerged ? "merged" : (existingTicket?.action_status ?? "intake_recorded"),
+      data: { ...(existingTicket?.data ?? {}), local_date: dublin.localDate, local_time: dublin.localTime, tz: dublin.tz },
       updated_at: delivery.virtual_now,
     });
 

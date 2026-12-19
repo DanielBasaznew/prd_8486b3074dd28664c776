@@ -4,6 +4,7 @@ import { collectSecrets, loadConfig, redactText } from "./config.js";
 import { createStore } from "./store.js";
 import { createWorldClient } from "./tools.js";
 import { createDeliveryHandler } from "./handlers.js";
+import { createWorkflowHandlers } from "./workflows.js";
 import { formatSummary } from "./context.js";
 
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -57,7 +58,7 @@ export function createAppServer({
   retryDelayMs = undefined,
   extraSecrets = [],
   logger = null,
-  workflowHandlers = {},
+  workflowHandlers = createWorkflowHandlers(),
 } = {}) {
   const config = loadConfig(env);
   const secrets = collectSecrets(env, [config.gatewayToken, ...extraSecrets]);

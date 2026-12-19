@@ -1,6 +1,6 @@
 # #2 Implement ticket intake, duplicate merging, Irish-time cutoffs, subscription/address workflows, and weekly packing report
 
-- State: open
+- State: closed (by the commit with the trailer "Issue: #2" that changes this line)
 - Order: larkspur-order-1
 - Run: 01a28eec-b188-7457-955c-602b54a6302d
 - Remote: https://github.com/DanielBasaznew/prd_8486b3074dd28664c776/issues/2
