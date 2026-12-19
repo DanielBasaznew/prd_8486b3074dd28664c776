@@ -85,6 +85,7 @@ async function escalateToStaff({ session, store, ticket, orderId, channel, reaso
     ticket_id: ticket.ticket_id,
     order_id: orderId ?? undefined,
     action_status: actionStatus,
+    data: { ...(store.getTicket(ticket.ticket_id)?.data ?? {}), ...(step ? { escalation_step: step } : {}) },
     updated_at: virtualNow,
   });
   return {
@@ -137,7 +138,7 @@ export function createWorkflowHandlers() {
 
     // Guard against re-running a ticket that was already fulfilled while merging a duplicate.
     const existingStored = store.getTicket(incomingTicket.ticket_id);
-    if (existingStored && ["completed", "awaiting_approval", "refused_allergen", "refused_ownership", "escalated", "needs_clarification"].includes(existingStored.action_status)) {
+    if (existingStored && ["completed", "awaiting_approval", "awaiting_photo", "approval_rejected", "refused_allergen", "refused_ownership", "escalated", "needs_clarification"].includes(existingStored.action_status)) {
       const rules = ["FR-1", "WF-1", "NFR-1"];
       return {
         httpStatus: 200,
@@ -219,6 +220,7 @@ export function createWorkflowHandlers() {
         secrets,
         mergeRules,
         mergedNote,
+        intent: parsed.intent,
         escalateToStaff,
       });
     }
@@ -357,7 +359,7 @@ export function createWorkflowHandlers() {
         { subscription_id: subscription.subscription_id, meal: targetMeal },
         ["swap", subscription.subscription_id, cutoff.effectiveWeek, targetMeal],
       );
-      store.incrementPackingCount(cutoff.effectiveWeek, cutoff.deliveryDay, "swaps");
+      store.incrementPackingCount(cutoff.effectiveWeek, cutoff.deliveryDay, "swaps", `swap:${activeTicket.ticket_id}:${cutoff.effectiveWeek}`);
 
       const rolloverMsg = cutoff.rolledOver
         ? ` Because the ${cutoff.cutoffDay} ${cutoff.cutoffTime} Irish-time cutoff had passed, this swap applies to your ${cutoff.effectiveWeek} ${cutoff.deliveryDay} box.`
@@ -469,7 +471,7 @@ export function createWorkflowHandlers() {
         { subscription_id: subscription.subscription_id, week: targetWeek },
         ["skip", subscription.subscription_id, targetWeek],
       );
-      store.incrementPackingCount(targetWeek, subCutoff.deliveryDay, "skips");
+      store.incrementPackingCount(targetWeek, subCutoff.deliveryDay, "skips", `skip:${activeTicket.ticket_id}:${targetWeek}`);
 
       const note = rolledOver
         ? ` Because the ${subCutoff.cutoffDay} ${subCutoff.cutoffTime} Irish-time cutoff for ${subCutoff.upcomingWeek} had passed, we skipped the following week (${targetWeek}) instead.`
@@ -519,7 +521,7 @@ export function createWorkflowHandlers() {
         { subscription_id: subscription.subscription_id, until_week: untilWeek },
         ["pause", subscription.subscription_id, untilWeek],
       );
-      store.incrementPackingCount(subCutoff.effectiveWeek, subCutoff.deliveryDay, "pauses");
+      store.incrementPackingCount(subCutoff.effectiveWeek, subCutoff.deliveryDay, "pauses", `pause:${activeTicket.ticket_id}:${subCutoff.effectiveWeek}`);
 
       const note = subCutoff.rolledOver
         ? ` Because the ${subCutoff.cutoffDay} ${subCutoff.cutoffTime} Irish-time cutoff for ${subCutoff.upcomingWeek} had passed, your pause starts from ${subCutoff.effectiveWeek}.`

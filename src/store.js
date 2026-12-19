@@ -71,6 +71,13 @@ CREATE TABLE IF NOT EXISTS packing_counts (
   PRIMARY KEY (iso_week, delivery_day)
 );
 
+CREATE TABLE IF NOT EXISTS packing_events (
+  event_key TEXT PRIMARY KEY,
+  iso_week TEXT NOT NULL,
+  delivery_day TEXT NOT NULL,
+  field TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS audit_log (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   request_id TEXT NOT NULL,
@@ -236,9 +243,16 @@ export function createStore(dbPath, { secrets = [] } = {}) {
       );
     },
 
-    incrementPackingCount(isoWeek, deliveryDay, field) {
+    incrementPackingCount(isoWeek, deliveryDay, field, eventKey = null) {
       if (!["skips", "pauses", "swaps"].includes(field)) {
         throw new Error(`Invalid packing count field: ${field}`);
+      }
+      if (eventKey) {
+        const res = db.prepare(`
+          INSERT OR IGNORE INTO packing_events (event_key, iso_week, delivery_day, field)
+          VALUES (?, ?, ?, ?)
+        `).run(eventKey, isoWeek, deliveryDay, field);
+        if (res.changes === 0) return false;
       }
       db.prepare(`
         INSERT INTO packing_counts (iso_week, delivery_day, skips, pauses, swaps)
@@ -247,6 +261,7 @@ export function createStore(dbPath, { secrets = [] } = {}) {
       `).run(isoWeek, deliveryDay);
       db.prepare(`UPDATE packing_counts SET ${field} = ${field} + 1 WHERE iso_week = ? AND delivery_day = ?`)
         .run(isoWeek, deliveryDay);
+      return true;
     },
 
     getPackingCountsForWeek(isoWeek) {

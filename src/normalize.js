@@ -89,14 +89,14 @@ export function normalizeTicket(raw) {
     (typeof r.imageUrl === "string" && r.imageUrl.trim() !== "");
   return {
     ticket_id: firstNonEmptyString(r.ticket_id, r.id),
-    customer: firstNonEmptyString(r.customer, r.customer_id),
-    order_id: firstNonEmptyString(r.order_id, r.orderId),
-    subscription_id: firstNonEmptyString(r.subscription_id, r.subscriptionId),
+    customer: firstNonEmptyString(r.customer, r.customer_id, isPlainObject(r.customer) ? r.customer.id : ""),
+    order_id: firstNonEmptyString(r.order_id, r.orderId, typeof r.order === "string" ? r.order : "", isPlainObject(r.order) ? r.order.id : ""),
+    subscription_id: firstNonEmptyString(r.subscription_id, r.subscriptionId, typeof r.subscription === "string" ? r.subscription : "", isPlainObject(r.subscription) ? r.subscription.id : ""),
     channel: firstNonEmptyString(r.channel),
     status: firstNonEmptyString(r.status).toLowerCase(),
     text: sanitizeUntrustedText(text),
     reply_count: toMinorUnits(r.reply_count ?? r.replies_count ?? (Array.isArray(r.replies) ? r.replies.length : 0)) ?? 0,
-    merged_into: firstNonEmptyString(r.merged_into, r.mergedInto) || null,
+    merged_into: firstNonEmptyString(r.merged_into, r.mergedInto, r.merged_into_ticket_id) || null,
     attachments,
     has_photo: Boolean(hasPhotoField),
     raw: r,
@@ -105,18 +105,23 @@ export function normalizeTicket(raw) {
 
 export function normalizeOrder(raw) {
   const r = unwrapRecord(raw, "order");
+  const items = Array.isArray(r.items)
+    ? r.items
+    : (Array.isArray(r.meals)
+      ? r.meals
+      : (Array.isArray(r.line_items) ? r.line_items : (Array.isArray(r.lines) ? r.lines : [])));
   return {
     order_id: firstNonEmptyString(r.order_id, r.id),
-    customer: firstNonEmptyString(r.customer, r.customer_id),
-    subscription_id: firstNonEmptyString(r.subscription_id, r.subscriptionId),
-    total: toMinorUnits(r.total ?? r.amount),
+    customer: firstNonEmptyString(r.customer, r.customer_id, isPlainObject(r.customer) ? r.customer.id : ""),
+    subscription_id: firstNonEmptyString(r.subscription_id, r.subscriptionId, typeof r.subscription === "string" ? r.subscription : "", isPlainObject(r.subscription) ? r.subscription.id : ""),
+    total: toMinorUnits(r.total ?? r.total_minor ?? r.amount),
     delivered_at: firstNonEmptyString(r.delivered_at, r.deliveredAt),
     tz: firstNonEmptyString(r.tz, r.timezone),
     final_sale: Boolean(r.final_sale ?? r.finalSale),
     gift_card: Boolean(r.gift_card ?? r.giftCard),
     address: firstNonEmptyString(r.address),
     delivery_day: firstNonEmptyString(r.delivery_day, r.deliveryDay),
-    items: Array.isArray(r.items) ? r.items : (Array.isArray(r.meals) ? r.meals : []),
+    items,
     raw: r,
   };
 }
@@ -125,12 +130,14 @@ export function normalizeSubscription(raw) {
   const r = unwrapRecord(raw, "subscription");
   const allergens = Array.isArray(r.allergens)
     ? r.allergens.map((a) => String(a).trim().toLowerCase()).filter(Boolean)
-    : [];
+    : (typeof r.allergens === "string"
+      ? r.allergens.split(/[,;]/).map((a) => a.trim().toLowerCase()).filter(Boolean)
+      : []);
   return {
     subscription_id: firstNonEmptyString(r.subscription_id, r.id),
-    customer: firstNonEmptyString(r.customer, r.customer_id),
+    customer: firstNonEmptyString(r.customer, r.customer_id, isPlainObject(r.customer) ? r.customer.id : ""),
     status: firstNonEmptyString(r.status).toLowerCase(),
-    delivery_day: firstNonEmptyString(r.delivery_day, r.deliveryDay),
+    delivery_day: firstNonEmptyString(r.delivery_day, r.deliveryDay, r.day),
     allergens,
     meals: Array.isArray(r.meals) ? r.meals : [],
     raw: r,
@@ -139,17 +146,25 @@ export function normalizeSubscription(raw) {
 
 export function normalizePayment(raw) {
   const r = unwrapRecord(raw, "payment");
+  const paid = toMinorUnits(r.paid);
+  const refunded = toMinorUnits(r.refunded);
+  const credited = toMinorUnits(r.credited);
+  let remaining = toMinorUnits(r.remaining);
+  if (remaining === null && paid !== null) {
+    const derived = paid - (refunded ?? 0) - (credited ?? 0);
+    if (derived >= 0) remaining = derived;
+  }
   return {
     order_id: firstNonEmptyString(r.order_id, r.id),
-    paid: toMinorUnits(r.paid),
-    refunded: toMinorUnits(r.refunded),
-    credited: toMinorUnits(r.credited),
-    remaining: toMinorUnits(r.remaining),
+    paid,
+    refunded,
+    credited,
+    remaining,
     raw: r,
   };
 }
 
-export function normalizeSearchIds(raw, listKeys = ["ticket_ids", "order_ids", "ids", "results", "tickets", "orders"]) {
+export function normalizeSearchIds(raw, listKeys = ["ticket_ids", "order_ids", "ids", "results", "tickets", "orders", "matches", "items", "data"]) {
   if (Array.isArray(raw)) {
     return raw.map((item) => (typeof item === "string" ? item : firstNonEmptyString(item?.ticket_id, item?.order_id, item?.id))).filter(Boolean);
   }

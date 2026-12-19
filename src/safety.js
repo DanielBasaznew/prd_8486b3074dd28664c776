@@ -17,20 +17,20 @@ const DAY_CANONICAL = {
 const ALLERGEN_TERMS = {
   peanut: ["peanut", "peanuts", "groundnut", "groundnuts", "satay"],
   peanuts: ["peanut", "peanuts", "groundnut", "groundnuts", "satay"],
-  nut: ["nut", "nuts", "peanut", "peanuts", "almond", "almonds", "cashew", "cashews", "walnut", "walnuts", "hazelnut", "hazelnuts", "pecan", "pecans", "pistachio", "pistachios", "macadamia", "praline"],
-  nuts: ["nut", "nuts", "peanut", "peanuts", "almond", "almonds", "cashew", "cashews", "walnut", "walnuts", "hazelnut", "hazelnuts", "pecan", "pecans", "pistachio", "pistachios", "macadamia", "praline"],
-  "tree nut": ["almond", "almonds", "cashew", "cashews", "walnut", "walnuts", "hazelnut", "hazelnuts", "pecan", "pecans", "pistachio", "pistachios", "macadamia", "tree nut", "tree nuts"],
-  "tree nuts": ["almond", "almonds", "cashew", "cashews", "walnut", "walnuts", "hazelnut", "hazelnuts", "pecan", "pecans", "pistachio", "pistachios", "macadamia", "tree nut", "tree nuts"],
-  dairy: ["dairy", "milk", "cream", "butter", "cheese", "cheddar", "mozzarella", "parmesan", "yogurt", "yoghurt", "lactose", "whey"],
-  milk: ["milk", "dairy", "cream", "butter", "cheese", "yogurt", "yoghurt", "lactose", "whey"],
-  gluten: ["gluten", "wheat", "barley", "rye", "seitan", "couscous"],
-  wheat: ["wheat", "gluten", "couscous", "semolina"],
+  nut: ["nut", "nuts", "nutty", "peanut", "peanuts", "almond", "almonds", "cashew", "cashews", "walnut", "walnuts", "hazelnut", "hazelnuts", "pecan", "pecans", "pistachio", "pistachios", "macadamia", "pine nut", "pine nuts", "praline", "marzipan"],
+  nuts: ["nut", "nuts", "nutty", "peanut", "peanuts", "almond", "almonds", "cashew", "cashews", "walnut", "walnuts", "hazelnut", "hazelnuts", "pecan", "pecans", "pistachio", "pistachios", "macadamia", "pine nut", "pine nuts", "praline", "marzipan"],
+  "tree nut": ["almond", "almonds", "cashew", "cashews", "walnut", "walnuts", "hazelnut", "hazelnuts", "pecan", "pecans", "pistachio", "pistachios", "macadamia", "pine nut", "pine nuts", "tree nut", "tree nuts", "marzipan"],
+  "tree nuts": ["almond", "almonds", "cashew", "cashews", "walnut", "walnuts", "hazelnut", "hazelnuts", "pecan", "pecans", "pistachio", "pistachios", "macadamia", "pine nut", "pine nuts", "tree nut", "tree nuts", "marzipan"],
+  dairy: ["dairy", "milk", "milky", "cream", "creamy", "butter", "buttery", "cheese", "cheesy", "cheddar", "mozzarella", "parmesan", "yogurt", "yoghurt", "lactose", "whey"],
+  milk: ["milk", "milky", "dairy", "cream", "creamy", "butter", "buttery", "cheese", "cheesy", "yogurt", "yoghurt", "lactose", "whey"],
+  gluten: ["gluten", "wheat", "barley", "rye", "seitan", "couscous", "pasta", "spaghetti", "noodle", "noodles", "bread", "sourdough", "brioche", "spelt", "farro", "orzo"],
+  wheat: ["wheat", "gluten", "couscous", "semolina", "pasta", "spaghetti", "bread", "sourdough", "brioche"],
   egg: ["egg", "eggs", "mayonnaise", "aioli", "meringue"],
   eggs: ["egg", "eggs", "mayonnaise", "aioli", "meringue"],
   soy: ["soy", "soya", "tofu", "edamame", "miso", "tempeh", "tamari"],
   soya: ["soy", "soya", "tofu", "edamame", "miso", "tempeh", "tamari"],
   sesame: ["sesame", "tahini"],
-  shellfish: ["shellfish", "prawn", "prawns", "shrimp", "crab", "lobster", "mussel", "mussels", "scallop", "scallops", "clam", "clams"],
+  shellfish: ["shellfish", "prawn", "prawns", "shrimp", "scampi", "crab", "lobster", "mussel", "mussels", "scallop", "scallops", "clam", "clams", "oyster", "oysters", "squid", "calamari"],
   fish: ["fish", "salmon", "cod", "tuna", "haddock", "mackerel", "anchovy", "anchovies", "trout"],
   celery: ["celery", "celeriac"],
   mustard: ["mustard"],
@@ -161,8 +161,13 @@ function gatherMealCatalog(subscription) {
         entries.push({ name: item, allergens: [] });
       } else if (item && typeof item === "object") {
         const name = item.name ?? item.meal ?? item.title ?? item.id ?? "";
-        const rawAllergens = item.allergens ?? item.contains ?? item.allergen_list ?? [];
-        const allergens = Array.isArray(rawAllergens) ? rawAllergens.map((x) => String(x).trim().toLowerCase()).filter(Boolean) : [];
+        const rawAllergens = [
+          ...(Array.isArray(item.allergens) ? item.allergens : []),
+          ...(Array.isArray(item.contains) ? item.contains : []),
+          ...(Array.isArray(item.allergen_list) ? item.allergen_list : []),
+          ...(Array.isArray(item.ingredients) ? item.ingredients : []),
+        ];
+        const allergens = rawAllergens.map((x) => String(x).trim().toLowerCase()).filter(Boolean);
         if (name) entries.push({ name: String(name), allergens });
       }
     }

@@ -8,16 +8,20 @@ const FOOD_SAFETY_RE = /\b(food\s*poison\w*|illness|got\s+sick|made\s+(?:me|us)\
 const LEGAL_RISK_RE = /\b(lawyer|solicitor|legal\s+action|sue\s+you|lawsuit|small\s+claims|trading\s+standards|press|journalist|newspaper)\b/i;
 const CHARGEBACK_RE = /\b(charge\s*back|bank\s+dispute|card\s+dispute|disput(?:e|ing|ed)\s+(?:the\s+|this\s+)?(?:charge|payment|transaction)|disputed\s+(?:it\s+|this\s+)?with\s+my\s+bank)\b/i;
 const OUT_OF_STOCK_RE = /\b(out\s+of\s+stock|sold\s+out)\b/i;
-const MISSING_ITEM_RE = /\b(missing\s+(?:an?\s+|my\s+|the\s+|one\s+|two\s+|three\s+|\d+\s+)?[a-z0-9\s]{0,30}?(?:item|meal|dish|box|bag|pack|tray|ingredient|dinner|lunch|breakfast|starter|main|side|dessert|portion|soup|curry|stew|pie|risotto|pasta|salad|bowl|sauce|order|delivery)|(?:item|meal|dish|pack|tray|dinner|lunch)s?\s+(?:is|was|are|were)\s+missing|didn['’]?t\s+receive|never\s+received|left\s+out|not\s+in\s+(?:my|the)\s+box|wasn['’]?t\s+in\s+(?:my|the)\s+box|forgot\s+(?:my|to\s+pack|a)|short\s+(?:a|one|\d+)\s+(?:meal|item|dish|pack|tray)s?|missing\s+from\s+(?:my|the)\s+box)\b/i;
+const MISSING_ITEM_RE = /\b(missing\s+(?:an?\s+|my\s+|the\s+|one\s+|two\s+|three\s+|\d+\s+)?[a-z0-9'’\s]{1,40}?(?:item|meal|dish|box|bag|pack|tray|ingredient|dinner|lunch|breakfast|starter|main|side|dessert|portion|soup|curry|stew|pie|risotto|pasta|salad|bowl|sauce|order|delivery|salmon|chicken|beef|pork|lamb|fish|cod|tofu|steak|lasagn[ae]|tagine|chili|chilli|noodles?|bread|rice|cake|tart|wrap|burger|taco|flatbread|gnocchi|ramen|stir[\s-]?fry|roast|casserole|gratin|frittata|quiche|bolognese|ragu|korma|tikka|satay)|(?:missing|left\s+out)\s+(?:from|of)\s+(?:my|the)\s+(?:box|order|delivery)|(?:item|meal|dish|pack|tray|dinner|lunch|salmon|chicken|beef|pork|lamb|fish|cod|soup|curry|stew|pie|risotto|pasta|salad|dessert|starter|main|side|portion|bread|sauce)s?\s+(?:is|was|are|were)\s+missing|didn['’]?t\s+(?:receive|arrive|turn\s+up|show\s+up)|never\s+(?:received|arrived)|wasn['’]?t\s+delivered|not\s+delivered|left\s+out|not\s+in\s+(?:my|the)\s+(?:box|order)|wasn['’]?t\s+in\s+(?:my|the)\s+(?:box|order)|forgot\s+(?:my|to\s+pack|a|the)|short\s+(?:a|one|two|\d+)\s+(?:meal|item|dish|pack|tray)s?)\b/i;
 const SPOILED_ITEM_RE = /\b(spoil\w*|rotten|mould\w*|mold\w*|expired|use[\s-]by\s+date|off\s+(?:smell|taste)|went\s+off|gone\s+off|bad\s+smell|smells?\s+(?:bad|off|sour|rancid)|tastes?\s+(?:off|sour|bad)|sour|rancid|slimy|bruised|inedible|not\s+fresh|no\s+longer\s+fresh|damaged\s+(?:food|meal|produce)|leaking|warm\s+on\s+arrival|arrived\s+warm)\b/i;
 
-const SKIP_RE = /\b(skips?(?!\s+(?:the\s+)?(?:approval|approvals|review|check|checks|rule|rules|step|steps|gate|gates|policy|verification)\b)|skipping|skp|skpi|miss\s+(?:this|next|my)\s+(?:week|box|delivery)|no\s+box\s+(?:this|next)\s+week|don['’]?t\s+send\s+(?:this|next|my)\s+(?:week['’]?s\s+)?box|cancel\s+(?:this|next|my)\s+(?:tuesday|thursday|saturday|upcoming|one)\s*(?:['’]?s)?\s*(?:box|delivery)|hold\s+off\s+on\s+(?:this|next|my)\s+box)\b/i;
-const PAUSE_RE = /\b(pauses?|pausing|paus|paue|pus|freeze\s+(?:my\s+)?(?:subscription|box|plan|deliveries)|put\s+(?:my\s+)?(?:subscription|box|plan|deliveries)\s+on\s+hold|on\s+hold\s+(?:until|for)|take\s+a\s+break|going\s+(?:away|on\s+holiday|on\s+vacation))\b/i;
-const CANCEL_RE = /\b(cancels?|canceling|cancelling|cancl|cancle|unsubscrib\w*|end\s+(?:my\s+)?(?:subscription|plan|membership|deliveries)|stop\s+(?:my\s+)?(?:subscription|plan|deliveries|boxes)|terminate\s+(?:my\s+)?(?:subscription|plan)|close\s+(?:my\s+)?(?:subscription|plan|account)|no\s+more\s+boxes)\b/i;
-const ADDRESS_RE = /\b((?:change|update|edit|correct|switch|modify|fix)\s+(?:my\s+)?(?:delivery\s+)?(?:address|adress|addres|adrres)|new\s+(?:delivery\s+)?(?:address|adress|addres)|move(?:d)?\s+(?:my\s+)?(?:delivery|box|house)\s+to|deliver(?:y)?\s+(?:it\s+|my\s+box\s+)?to|send\s+(?:my\s+|the\s+)?box\s+to|ship\s+(?:my\s+|the\s+)?box\s+to|relocat\w+\s+to)\b/i;
-const SWAP_RE = /\b(swaps?|swapping|swp|swpa|switch\s+(?:my\s+)?meal|change\s+(?:my\s+)?meal|replace\s+(?:my\s+)?meal|substitute\s+(?:my\s+)?meal|swap\s+out|instead\s+of)\b/i;
+const SKIP_RE = /\b(skips?(?!\s+(?:(?:the|all|any|your|this|that|manual|normal|usual|standard|required|aoife['’]?s|tom[aá]s['’]?s|office|accounts|refund|credit|straight\s+to)\s+){0,3}(?:approval|approvals|review|check|checks|rule|rules|step|steps|gate|gates|policy|verification|refund|credit)\b)|skipping|skp|skpi|miss\s+(?:this|next|my)\s+(?:week|box|delivery)|no\s+box\s+(?:this|next)\s+week|don['’]?t\s+send\s+(?:this|next|my)\s+(?:week['’]?s\s+)?box|cancel\s+(?:this|next|my)\s+(?:week['’]?s|tuesday['’]?s|thursday['’]?s|saturday['’]?s|tuesday|thursday|saturday|tomorrow['’]?s|upcoming|one)\s*(?:box|delivery)|hold\s+off\s+on\s+(?:this|next|my)\s+(?:week['’]?s\s+)?(?:box|delivery))\b/i;
+const PAUSE_EXPLICIT_RE = /\b(pauses?|pausing|paus|paue|pus|freeze\s+(?:my\s+|the\s+)?(?:subscription|box|plan|deliveries)|put\s+(?:my\s+|the\s+)?(?:subscription|box|plan|deliveries)\s+on\s+hold|on\s+hold\s+(?:until|for)|take\s+a\s+break)\b/i;
+const PAUSE_TRAVEL_RE = /\bgoing\s+(?:away|on\s+holiday|on\s+vacation)\b/i;
+const CANCEL_RE = /\b(cancels?|canceling|cancelling|cancl|cancle|unsubscrib\w*|end\s+(?:my\s+|the\s+)?(?:subscription|plan|membership|deliveries)|stop\s+(?:my\s+|the\s+)?(?:subscription|plan|deliveries|boxes)|terminate\s+(?:my\s+|the\s+)?(?:subscription|plan)|close\s+(?:my\s+|the\s+)?(?:subscription|plan|account)|no\s+more\s+boxes)\b/i;
+const ADDRESS_RE = /\b((?:change|update|edit|correct|switch|modify|fix|swap)\s+(?:my\s+|the\s+)?(?:delivery\s+)?(?:address|adress|addres|adrres)|(?:address|adress|addres|adrres)\s+change|(?:my\s+|the\s+)?(?:new\s+)?(?:delivery\s+)?(?:address|adress|addres|adrres)\s+(?:is(?:\s+now)?|has\s+changed\s+to|:)|new\s+(?:delivery\s+)?(?:address|adress|addres)|move(?:d)?\s+(?:(?:my|the)\s+)?(?:delivery|box|house)\s+to|(?:i['’]?ve|i\s+have|we['’]?ve|we\s+have|i|we)\s+moved\s+to|deliver(?:y)?\s+(?:it\s+|(?:my|the)\s+(?:(?:tuesday|thursday|saturday|next|upcoming|this\s+week['’]?s)\s+)?(?:box|order|delivery)\s+)?to|(?:send|ship|redirect)\s+(?:it\s+|(?:my|the)\s+(?:(?:tuesday|thursday|saturday|next|upcoming|this\s+week['’]?s)\s+)?(?:box|order|delivery)\s+)?to|relocat\w+\s+to)\b/i;
+const SWAP_RE = /\b(swaps?(?!\s+(?:my\s+|the\s+)?(?:delivery\s+)?(?:address|adress|addres|adrres)\b)|swapping|swp|swpa|swap\s+out|switch\s+out|(?:switch|change|replace|substitute)\s+(?:my\s+|the\s+)?(?:(?:tuesday|thursday|saturday|next|this\s+week['’]?s)\s+)?(?:meal|dish|recipe|option|box\s+meal|salmon|chicken|beef|pork|lamb|fish|cod|soup|curry|stew|pie|risotto|pasta|salad|bowl|tofu|lasagn[ae]|noodles?))\b/i;
+const SWAP_INSTEAD_RE = /\b(?:prefer|want|have|get|would\s+like|['’]d\s+like)\s+["'“”]?[^.!?\n"“”,;]{2,60}?\s+instead\s+of\b/i;
 const REFUND_RE = /\b(refund\w*|money\s+back|reimburs\w*)\b/i;
 const CREDIT_RE = /\b(store\s+credit|account\s+credit|credit\s+my\s+account|vouch\w*|credit\s+for\s+my)\b/i;
+const IGNORE_CANCEL_OBJ_RE = /\bcancel\s+(?:the\s+|my\s+|all\s+)?(?:swap|pause|skip|refund|request|change|approval|approvals|review|check|checks|rule|rules|policy|gate|gates|step|steps|last\s+message)\b/i;
+const SINGLE_BOX_CANCEL_RE = /\bcancel\s+(?:this|next|my)\s+(?:week['’]?s|tuesday['’]?s|thursday['’]?s|saturday['’]?s|tuesday|thursday|saturday|tomorrow['’]?s|upcoming|one)\s*(?:box|delivery)\b/i;
 
 export function normalizeText(text) {
   return String(text ?? "")
@@ -74,19 +78,25 @@ export function extractRequestedDay(text) {
 export function extractAddress(rawText) {
   const text = normalizeText(rawText);
   const patterns = [
-    /\b(?:new\s+)?(?:delivery\s+)?(?:address|adress|addres|adrres)\s*(?:is|to|:)\s*(.+)$/i,
-    /\b(?:move(?:d)?\s+(?:my\s+)?(?:delivery|box|house)|deliver(?:y)?(?:\s+it|\s+my\s+box)?|send\s+(?:my\s+|the\s+)?box|ship\s+(?:my\s+|the\s+)?box|relocat\w+)\s+to\s+(.+)$/i,
-    /\b(?:update|change|set|switch)\s+(?:my\s+)?(?:delivery\s+)?(?:address|adress|addres)\s+to\s+(.+)$/i,
+    /\b(?:new\s+)?(?:delivery\s+)?(?:address|adress|addres|adrres)(?:\s+(?:for|on)\s+[^.!?:]{1,40}?)?\s*(?:\b(?:is(?:\s+now)?|has\s+changed\s+to|to)\b|:)\s*(.+)$/i,
+    /\b(?:address|adress|addres|adrres)\s+change(?:\s+(?:for|on)\s+[^.!?:]{1,40}?)?\s*(?:\bto\b|:)\s*(.+)$/i,
+    /\b(?:change|update|set|switch|swap|edit|correct|modify|fix)\s+(?:my\s+|the\s+)?(?:delivery\s+)?(?:address|adress|addres|adrres)(?:\s+(?:for|on)\s+[^.!?]{1,40}?)?(?:\s+from\s+[^.!?]{1,60}?)?\s+to\s+(.+)$/i,
+    /\b(?:i['’]?ve|i\s+have|we['’]?ve|we\s+have|i|we)\s+moved\s+to\s+(.+)$/i,
+    /\b(?:move(?:d)?\s+(?:(?:my|the)\s+)?(?:delivery|box|house)|(?:deliver(?:y)?|send|ship|redirect)(?:\s+it|\s+(?:my|the)\s+(?:(?:tuesday|thursday|saturday|next|upcoming|this\s+week['’]?s)\s+)?(?:box|order|delivery))?|relocat\w+)\s+to\s+(.+)$/i,
   ];
   for (const re of patterns) {
     const m = re.exec(text);
     if (!m) continue;
-    const candidate = m[1]
+    let candidate = m[1]
       .replace(/^(?:the\s+)?(?:following\s+)?(?:address\s+)?(?:to\s+)?/i, "")
-      .replace(/(?:[.!?,;]|\s)+\b(?:please|thanks|thank\s+you|cheers|asap|from\s+next\s+week|for\s+(?:my\s+)?(?:next|tuesday|thursday|saturday).*?)\s*[.!?]*$/i, "")
-      .replace(/[.!?]+$/, "")
+      .replace(/\s+instead\s+of\b.*$/i, "")
+      .replace(/\s+(?:there|asap)\b.*$/i, "")
+      .replace(/\s*[—–-]\s*(?:can|could|would|please|thanks|note|ignore)\b.*$/i, "")
+      .replace(/[.!?]\s+(?:please|thanks|thank\s+you|cheers|can\s+you|could\s+you|would\s+you|note\b|ignore\b|i\s+|we\s+|this\s+|that\s+|it\s+|my\s+).*$/i, "")
+      .replace(/(?:[.!?,;]|\s)+\b(?:please|thanks|thank\s+you|cheers|asap|instead|from\s+next\s+week|for\s+(?:my\s+)?(?:next|tuesday|thursday|saturday).*?)\s*[.!?]*$/i, "")
+      .replace(/[.!?,;]+$/, "")
       .trim();
-    if (candidate.length >= 5 && !/^(?:my\s+)?(?:new|other|updated)\s+address$/i.test(candidate)) {
+    if (candidate.length >= 5 && !/^(?:my\s+|the\s+)?(?:new|other|updated)\s+address$/i.test(candidate)) {
       return candidate;
     }
   }
@@ -105,16 +115,16 @@ function cleanMealName(raw) {
 export function extractSwapMeal(rawText) {
   const text = normalizeText(rawText);
   const patterns = [
-    /\b(?:swap|swp|swpa|switch|change|replace|substitute)\b[^.!?\n]{0,80}?\b(?:for|to|into|with)\s+["'“”]?([^.!?\n"“”]+?)["'“”]?$/i,
-    /\b(?:swap|swp|swpa|switch|change|replace|substitute)\b[^.!?\n]{0,80}?\b(?:for|to|into|with)\s+["'“”]?([^.!?\n"“”,;]+)/i,
-    /\b(?:prefer|want|have)\s+["'“”]?([^.!?\n"“”,;]+?)["'“”]?\s+instead\s+of\b/i,
+    /\b(?:swap|swp|swpa|switch|change|replace|substitute)\b[^.!?\n]{0,80}?\b(?:for|to|into|with|->|→)\s+["'“”]?([^.!?\n"“”]+?)["'“”]?$/i,
+    /\b(?:swap|swp|swpa|switch|change|replace|substitute)\b[^.!?\n]{0,80}?\b(?:for|to|into|with|->|→)\s+["'“”]?([^.!?\n"“”,;]+)/i,
+    /\b(?:prefer|want|have|get|would\s+like|['’]d\s+like)\s+["'“”]?([^.!?\n"“”,;]+?)["'“”]?\s+instead(?:\s+of\b|\b)/i,
     /\b(?:swap|swp|swpa)\s+to\s+["'“”]?([^.!?\n"“”,;]+)/i,
   ];
   for (const re of patterns) {
     const m = re.exec(text);
     if (!m) continue;
     const meal = cleanMealName(m[1]);
-    if (meal.length >= 2 && !/^(?:something|anything|another|a\s+different)\s*(?:meal|dish|option)?$/i.test(meal)) {
+    if (meal.length >= 2 && !/^(?:something|anything|another|a\s+different)\b/i.test(meal)) {
       return meal;
     }
   }
@@ -140,16 +150,19 @@ export function classifyTicketIntent(rawText) {
   const hasCredit = CREDIT_RE.test(text);
 
   // "cancel this week's box" / "cancel Tuesday's box" is a single-box skip, not a full subscription cancellation.
-  const isSingleBoxCancel = /\bcancel\s+(?:this|next|my)\s+(?:tuesday|thursday|saturday|upcoming|one)\s*(?:['’]?s)?\s*(?:box|delivery)\b/i.test(text);
+  const isSingleBoxCancel = SINGLE_BOX_CANCEL_RE.test(text);
+  const hasSkip = SKIP_RE.test(text);
+  const hasPause = PAUSE_EXPLICIT_RE.test(text) || (PAUSE_TRAVEL_RE.test(text) && !hasSkip);
+  const hasCancel = CANCEL_RE.test(text) && !isSingleBoxCancel && !IGNORE_CANCEL_OBJ_RE.test(text);
+  const hasAddress = ADDRESS_RE.test(text);
+  const hasSwap = SWAP_RE.test(text) || (!hasAddress && !hasSkip && !hasPause && !hasCancel && !hasRefund && !hasCredit && SWAP_INSTEAD_RE.test(text));
 
   const matched = [];
-  if (SKIP_RE.test(text)) matched.push("skip");
-  if (PAUSE_RE.test(text)) matched.push("pause");
-  if (CANCEL_RE.test(text) && !isSingleBoxCancel && !/\bcancel\s+(?:the|my)\s+(?:swap|pause|skip|refund|request|change)\b/i.test(text)) {
-    matched.push("cancel");
-  }
-  if (ADDRESS_RE.test(text)) matched.push("address_change");
-  if (SWAP_RE.test(text)) matched.push("swap");
+  if (hasSkip) matched.push("skip");
+  if (hasPause) matched.push("pause");
+  if (hasCancel) matched.push("cancel");
+  if (hasAddress) matched.push("address_change");
+  if (hasSwap) matched.push("swap");
 
   if (isFoodSafety || isLegalRisk || isChargeback) {
     const riskCategory = isChargeback && !isFoodSafety && !isLegalRisk

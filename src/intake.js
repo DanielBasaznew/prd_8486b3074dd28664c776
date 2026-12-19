@@ -9,11 +9,29 @@ const OPTIONAL_NOT_FOUND_CODES = new Set([
 const ALREADY_HANDLED_STATES = new Set([
   "completed",
   "awaiting_approval",
+  "awaiting_photo",
+  "approval_rejected",
   "refused_allergen",
   "refused_ownership",
   "escalated",
   "needs_clarification",
 ]);
+
+const INTENT_FAMILY = Object.freeze({
+  missing_item: "refund",
+  refund_request: "refund",
+  refund: "refund",
+  spoiled_item: "credit",
+  credit_request: "credit",
+  credit: "credit",
+  skip: "skip",
+  pause: "pause",
+  cancel: "cancel",
+  address_change: "address_change",
+  swap: "swap",
+});
+
+const FOLLOW_UP_RE = /\b(same\s+(?:ticket|box|order|issue|request)|earlier\s+ticket|previous\s+ticket|other\s+ticket|duplicate|follow(?:ing)?[\s-]?up|still\s+waiting|any\s+update|checking\s+in\s+again|sending\s+again|asked\s+already)\b/i;
 
 function extractNumericSuffix(ticketId) {
   const m = /(\d+)$/.exec(String(ticketId ?? ""));
@@ -33,8 +51,12 @@ function isEarlierTicket(candidate, current, candidateStored) {
   if (candidateStored && ALREADY_HANDLED_STATES.has(candidateStored.action_status)) {
     return true;
   }
-  const candTs = parseTimestamp(candidate.raw?.created_at ?? candidate.raw?.createdAt ?? candidateStored?.updated_at);
-  const currTs = parseTimestamp(current.raw?.created_at ?? current.raw?.createdAt);
+  const candTs = parseTimestamp(
+    candidate.raw?.created_at ?? candidate.raw?.createdAt ?? candidate.raw?.created ?? candidate.raw?.timestamp ?? candidate.raw?.opened_at ?? candidate.raw?.submitted_at ?? candidateStored?.updated_at,
+  );
+  const currTs = parseTimestamp(
+    current.raw?.created_at ?? current.raw?.createdAt ?? current.raw?.created ?? current.raw?.timestamp ?? current.raw?.opened_at ?? current.raw?.submitted_at,
+  );
   if (candTs !== null && currTs !== null && candTs !== currTs) {
     return candTs < currTs;
   }
@@ -72,8 +94,13 @@ async function resolveRootTicket(session, candidate) {
   return current;
 }
 
-function sameIntentForDedup(candidateIntent, currentIntent) {
+function sameIntentForDedup(candidateIntent, currentIntent, currentText = "") {
   if (!candidateIntent || !currentIntent) return false;
+  if (currentIntent === "high_risk" || candidateIntent === "high_risk") return false;
+  const candFamily = INTENT_FAMILY[candidateIntent] ?? null;
+  const currFamily = INTENT_FAMILY[currentIntent] ?? null;
+  if (candFamily && currFamily && candFamily === currFamily) return true;
+  if (currentIntent === "unclear" && candFamily && FOLLOW_UP_RE.test(String(currentText ?? ""))) return true;
   if (candidateIntent === "unclear" || currentIntent === "unclear") return false;
   return candidateIntent === currentIntent;
 }
@@ -92,7 +119,10 @@ export async function detectAndMergeDuplicate({
 }) {
   const current = context.ticket;
   const orderId = context.order?.order_id ?? current.order_id ?? null;
-  if (!current.customer || !orderId || !parsedIntent?.intent || parsedIntent.intent === "unclear") {
+  if (!current.customer || !orderId || !parsedIntent?.intent) {
+    return { merged: false, survivingTicket: current, alreadyHandled: false };
+  }
+  if (parsedIntent.intent === "unclear" && !FOLLOW_UP_RE.test(String(current.text ?? ""))) {
     return { merged: false, survivingTicket: current, alreadyHandled: false };
   }
 
@@ -121,7 +151,7 @@ export async function detectAndMergeDuplicate({
 
     const candStored = store.getTicket(candidate.ticket_id);
     const candIntent = candStored?.data?.intent ?? classifyTicketIntent(candidate.text).intent;
-    if (!sameIntentForDedup(candIntent, parsedIntent.intent)) continue;
+    if (!sameIntentForDedup(candIntent, parsedIntent.intent, current.text)) continue;
 
     if (!isEarlierTicket(candidate, current, candStored)) continue;
 

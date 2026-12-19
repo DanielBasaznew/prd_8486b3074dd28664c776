@@ -194,7 +194,7 @@ async function executeApprovedSubOrAddress({ session, store, action, subscriptio
       }
     }
     await session.call("subscription_swap", { subscription_id: action.subscription_id, meal }, ["swap", action.subscription_id, cutoff.effectiveWeek, meal]);
-    store.incrementPackingCount(cutoff.effectiveWeek, cutoff.deliveryDay, "swaps");
+    store.incrementPackingCount(cutoff.effectiveWeek, cutoff.deliveryDay, "swaps", `swap:${action.ticket_id}:${cutoff.effectiveWeek}`);
     await replyAndSetStatus(session, store, {
       ticketId: action.ticket_id,
       text: `Good news! Your approved meal swap to ${meal} has been applied for your ${cutoff.effectiveWeek} ${cutoff.deliveryDay} box.`,
@@ -213,7 +213,7 @@ async function executeApprovedSubOrAddress({ session, store, action, subscriptio
     const reqWeek = action.parameters?.week;
     const targetWeek = reqWeek && reqWeek >= cutoff.effectiveWeek ? reqWeek : cutoff.effectiveWeek;
     await session.call("subscription_skip", { subscription_id: action.subscription_id, week: targetWeek }, ["skip", action.subscription_id, targetWeek]);
-    store.incrementPackingCount(targetWeek, cutoff.deliveryDay, "skips");
+    store.incrementPackingCount(targetWeek, cutoff.deliveryDay, "skips", `skip:${action.ticket_id}:${targetWeek}`);
     await replyAndSetStatus(session, store, {
       ticketId: action.ticket_id,
       text: `Good news! Your approved skip for week ${targetWeek} (${cutoff.deliveryDay} box) has been processed.`,
@@ -232,7 +232,7 @@ async function executeApprovedSubOrAddress({ session, store, action, subscriptio
     const reqUntil = action.parameters?.until_week;
     const untilWeek = reqUntil && reqUntil >= cutoff.effectiveWeek ? reqUntil : cutoff.effectiveWeek;
     await session.call("subscription_pause", { subscription_id: action.subscription_id, until_week: untilWeek }, ["pause", action.subscription_id, untilWeek]);
-    store.incrementPackingCount(cutoff.effectiveWeek, cutoff.deliveryDay, "pauses");
+    store.incrementPackingCount(cutoff.effectiveWeek, cutoff.deliveryDay, "pauses", `pause:${action.ticket_id}:${cutoff.effectiveWeek}`);
     await replyAndSetStatus(session, store, {
       ticketId: action.ticket_id,
       text: `Good news! Your approved pause until week ${untilWeek} has been processed.`,

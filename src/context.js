@@ -134,12 +134,14 @@ export async function readTicketContext(session, { ticketId, orderId = null }) {
   const ticket = normalizeTicket(rawTicket);
   if (!ticket.ticket_id) ticket.ticket_id = ticketId;
 
-  const resolvedOrderId = orderId || ticket.order_id || null;
+  let resolvedOrderId = orderId || ticket.order_id || null;
   let order = null;
   if (resolvedOrderId) {
-    const rawOrder = await session.call("orders_get", { order_id: resolvedOrderId });
-    order = normalizeOrder(rawOrder);
-    if (!order.order_id) order.order_id = resolvedOrderId;
+    const rawOrder = await callOptional(session, "orders_get", { order_id: resolvedOrderId });
+    if (rawOrder) {
+      order = normalizeOrder(rawOrder);
+      if (!order.order_id) order.order_id = resolvedOrderId;
+    }
   }
 
   const relatedTicketIds = new Set();
@@ -155,7 +157,19 @@ export async function readTicketContext(session, { ticketId, orderId = null }) {
   let customerOrderIds = [];
   if (ticket.customer) {
     const rawOrders = await callOptional(session, "orders_search", { customer: ticket.customer });
-    customerOrderIds = normalizeSearchIds(rawOrders, ["order_ids", "ids", "orders", "results"]);
+    customerOrderIds = normalizeSearchIds(rawOrders, ["order_ids", "ids", "orders", "results", "matches", "items", "data"]);
+  }
+
+  // If no order_id was provided on the delivery or ticket, resolve only when the customer has a single unambiguous order.
+  if (!order && !resolvedOrderId && customerOrderIds.length === 1) {
+    resolvedOrderId = customerOrderIds[0];
+    const rawOrder = await callOptional(session, "orders_get", { order_id: resolvedOrderId });
+    if (rawOrder) {
+      order = normalizeOrder(rawOrder);
+      if (!order.order_id) order.order_id = resolvedOrderId;
+    }
+    const rawSearch = await callOptional(session, "helpdesk_search", { query: resolvedOrderId });
+    for (const id of normalizeSearchIds(rawSearch)) relatedTicketIds.add(id);
   }
 
   const subscriptionId = ticket.subscription_id || order?.subscription_id || null;

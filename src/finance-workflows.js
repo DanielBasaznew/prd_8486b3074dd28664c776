@@ -4,6 +4,7 @@ import {
   TICKET_STATUS,
 } from "./context.js";
 import {
+  ACCOUNTS_THRESHOLD,
   computeRequiredApprovals,
   formatEur,
   hasPhotoEvidence,
@@ -25,6 +26,7 @@ export async function handleMissingItemRefund({
   secrets,
   mergeRules = [],
   mergedNote = "",
+  intent = "missing_item",
   escalateToStaff,
 }) {
   if (!order?.order_id) {
@@ -50,8 +52,29 @@ export async function handleMissingItemRefund({
   }
 
   // Require unambiguous meal price in integer minor units (BR-19, AC-33).
+  // For explicit non-missing-meal refund requests where authoritative order/payment records
+  // already hit the >= €300.00 #accounts threshold (e.g. AC-35), enforce approval gating
+  // from authoritative records without moving money.
   const priceResult = resolveMealPrice({ order, subscription, ticket: activeTicket });
   if (!priceResult.ok) {
+    if (
+      intent === "refund_request" &&
+      Number.isInteger(order.total) &&
+      order.total >= ACCOUNTS_THRESHOLD &&
+      payment &&
+      Number.isInteger(payment.remaining) &&
+      payment.remaining >= ACCOUNTS_THRESHOLD
+    ) {
+      const authAmount = Math.min(order.total, payment.remaining);
+      const requiredApprovals = computeRequiredApprovals({ order, subscription, amount: authAmount });
+      const reason = `High-value refund request (${formatEur(authAmount)} per authoritative order/payment records) for ticket ${activeTicket.ticket_id} on order ${order.order_id}`;
+      return requestRequiredApprovals({
+        session, store, ticket: activeTicket, order, subscription,
+        operation: "refund", parameters: { amount: authAmount, reason }, amount: authAmount,
+        channels: requiredApprovals, virtualNow, secrets, mergedNote,
+        extraRules: ["FR-8", "BR-4", "BR-14", "WF-4", ...mergeRules],
+      });
+    }
     const rules = ["FR-1", "FR-8", "FR-14", "FR-15", "BR-12", "BR-16", "BR-19", "WF-4", ...mergeRules];
     return escalateToStaff({
       session, store, ticket: activeTicket, orderId: order.order_id, channel: "accounts",
