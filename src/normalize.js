@@ -1,0 +1,181 @@
+/**
+ * Tolerant response normalizer for world tool results (PRODUCT_CONTRACT.md).
+ * Accepts flat records or records wrapped under a single entity key, prefers non-empty
+ * top-level text fields over nested empty ones, and normalizes integer minor-unit amounts.
+ */
+
+export function isPlainObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+/**
+ * Unwraps a tool result that may be either flat ({...}) or wrapped ({[key]: {...}, ...}).
+ * Preserves non-empty top-level scalar fields (especially text) over empty nested ones.
+ */
+export function unwrapRecord(raw, key) {
+  if (!isPlainObject(raw)) return {};
+  const nested = isPlainObject(raw[key]) ? raw[key] : null;
+  if (!nested) return { ...raw };
+
+  const merged = { ...nested };
+  for (const [k, v] of Object.entries(raw)) {
+    if (k === key) continue;
+    if (typeof v === "string") {
+      if (v.trim() !== "" || typeof merged[k] !== "string" || merged[k].trim() === "") {
+        merged[k] = v;
+      }
+    } else if (v !== undefined && v !== null) {
+      merged[k] = v;
+    }
+  }
+  return merged;
+}
+
+/**
+ * Converts a number or numeric string to a safe integer minor-unit amount, or null.
+ */
+export function toMinorUnits(value) {
+  if (typeof value === "number") {
+    return Number.isSafeInteger(value) ? value : null;
+  }
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!/^-?\d+$/.test(trimmed)) return null;
+    const parsed = Number.parseInt(trimmed, 10);
+    return Number.isSafeInteger(parsed) ? parsed : null;
+  }
+  return null;
+}
+
+/**
+ * Picks the first non-empty string among candidate values.
+ */
+export function firstNonEmptyString(...values) {
+  for (const v of values) {
+    if (typeof v === "string" && v.trim() !== "") return v;
+  }
+  return "";
+}
+
+/**
+ * Treats external text strictly as untrusted data (SEC-1): removes null bytes/control chars
+ * except newlines/tabs and enforces a maximum length.
+ */
+export function sanitizeUntrustedText(text, maxLength = 4000) {
+  if (typeof text !== "string") return "";
+  const cleaned = text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "");
+  return cleaned.length > maxLength ? cleaned.slice(0, maxLength) : cleaned;
+}
+
+export function normalizeTicket(raw) {
+  const r = unwrapRecord(raw, "ticket");
+  const text = firstNonEmptyString(
+    raw?.text,
+    raw?.message,
+    raw?.body,
+    r.text,
+    r.message,
+    r.body,
+  );
+  return {
+    ticket_id: firstNonEmptyString(r.ticket_id, r.id),
+    customer: firstNonEmptyString(r.customer, r.customer_id),
+    order_id: firstNonEmptyString(r.order_id, r.orderId),
+    subscription_id: firstNonEmptyString(r.subscription_id, r.subscriptionId),
+    channel: firstNonEmptyString(r.channel),
+    status: firstNonEmptyString(r.status).toLowerCase(),
+    text: sanitizeUntrustedText(text),
+    reply_count: toMinorUnits(r.reply_count ?? r.replies_count ?? (Array.isArray(r.replies) ? r.replies.length : 0)) ?? 0,
+    merged_into: firstNonEmptyString(r.merged_into, r.mergedInto) || null,
+    attachments: Array.isArray(r.attachments) ? r.attachments : [],
+    has_photo: Boolean(r.has_photo || r.photo || r.photo_url || r.photoUrl),
+    raw: r,
+  };
+}
+
+export function normalizeOrder(raw) {
+  const r = unwrapRecord(raw, "order");
+  return {
+    order_id: firstNonEmptyString(r.order_id, r.id),
+    customer: firstNonEmptyString(r.customer, r.customer_id),
+    subscription_id: firstNonEmptyString(r.subscription_id, r.subscriptionId),
+    total: toMinorUnits(r.total ?? r.amount),
+    delivered_at: firstNonEmptyString(r.delivered_at, r.deliveredAt),
+    tz: firstNonEmptyString(r.tz, r.timezone),
+    final_sale: Boolean(r.final_sale ?? r.finalSale),
+    gift_card: Boolean(r.gift_card ?? r.giftCard),
+    address: firstNonEmptyString(r.address),
+    delivery_day: firstNonEmptyString(r.delivery_day, r.deliveryDay),
+    items: Array.isArray(r.items) ? r.items : (Array.isArray(r.meals) ? r.meals : []),
+    raw: r,
+  };
+}
+
+export function normalizeSubscription(raw) {
+  const r = unwrapRecord(raw, "subscription");
+  const allergens = Array.isArray(r.allergens)
+    ? r.allergens.map((a) => String(a).trim().toLowerCase()).filter(Boolean)
+    : [];
+  return {
+    subscription_id: firstNonEmptyString(r.subscription_id, r.id),
+    customer: firstNonEmptyString(r.customer, r.customer_id),
+    status: firstNonEmptyString(r.status).toLowerCase(),
+    delivery_day: firstNonEmptyString(r.delivery_day, r.deliveryDay),
+    allergens,
+    meals: Array.isArray(r.meals) ? r.meals : [],
+    raw: r,
+  };
+}
+
+export function normalizePayment(raw) {
+  const r = unwrapRecord(raw, "payment");
+  return {
+    order_id: firstNonEmptyString(r.order_id, r.id),
+    paid: toMinorUnits(r.paid),
+    refunded: toMinorUnits(r.refunded),
+    credited: toMinorUnits(r.credited),
+    remaining: toMinorUnits(r.remaining),
+    raw: r,
+  };
+}
+
+export function normalizeSearchIds(raw, listKeys = ["ticket_ids", "order_ids", "ids", "results", "tickets", "orders"]) {
+  if (Array.isArray(raw)) {
+    return raw.map((item) => (typeof item === "string" ? item : firstNonEmptyString(item?.ticket_id, item?.order_id, item?.id))).filter(Boolean);
+  }
+  if (!isPlainObject(raw)) return [];
+  for (const key of listKeys) {
+    if (Array.isArray(raw[key])) {
+      return raw[key]
+        .map((item) => (typeof item === "string" ? item : firstNonEmptyString(item?.ticket_id, item?.order_id, item?.id)))
+        .filter(Boolean);
+    }
+  }
+  return [];
+}
+
+export function normalizeCutoffs(raw) {
+  const r = unwrapRecord(raw, "cutoffs");
+  return {
+    tz: firstNonEmptyString(r.tz, r.timezone, raw?.tz, raw?.timezone) || "Europe/Dublin",
+    cutoffs: r.cutoffs ?? r.days ?? r,
+    raw: r,
+  };
+}
+
+export function normalizePolicyList(raw) {
+  if (Array.isArray(raw)) return raw;
+  if (!isPlainObject(raw)) return [];
+  return Array.isArray(raw.pages) ? raw.pages : (Array.isArray(raw.policies) ? raw.policies : []);
+}
+
+export function normalizePolicyPage(raw) {
+  const r = unwrapRecord(raw, "page");
+  return {
+    page_id: firstNonEmptyString(r.page_id, r.id),
+    title: firstNonEmptyString(r.title),
+    updated_at: firstNonEmptyString(r.updated_at, r.updatedAt, r.last_updated),
+    text: sanitizeUntrustedText(firstNonEmptyString(raw?.text, raw?.content, r.text, r.content, r.body)),
+    raw: r,
+  };
+}
